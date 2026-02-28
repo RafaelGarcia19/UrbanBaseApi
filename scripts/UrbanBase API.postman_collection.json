@@ -1,0 +1,1432 @@
+{
+	"info": {
+		"_postman_id": "a3cfd8c8-2359-4428-8469-7914d9a3186c",
+		"name": "UrbanBase API",
+		"description": "Happy path, validaciones, autorización por rol y reportes paginados.\n\nFlujo recomendado:\n1. Ejecutar 'Login Admin' y 'Login User' primero para capturar tokens.\n2. Ejecutar CRUD Admin en orden (POST guarda propiedadId y agenteId).\n3. Ejecutar validaciones y pruebas de autorización.",
+		"schema": "https://schema.getpostman.com/json/collection/v2.0.0/collection.json",
+		"_exporter_id": "45038406"
+	},
+	"item": [
+		{
+			"name": "Auth",
+			"item": [
+				{
+					"name": "Login Admin - Guarda adminToken",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status 200 OK\", () => pm.response.to.have.status(200));",
+									"pm.test(\"Retorna token JWT con rol Admin\", () => {",
+									"    const body = pm.response.json();",
+									"    pm.expect(body.data.token).to.be.a(\"string\").and.not.empty;",
+									"    pm.expect(body.data.rol).to.equal(\"Admin\");",
+									"    pm.collectionVariables.set(\"adminToken\", body.data.token);",
+									"});"
+								],
+								"type": "text/javascript",
+								"packages": {}
+							}
+						}
+					],
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"admin@demo.com\",\n  \"password\": \"Admin.123\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": "{{baseUrl}}/api/v1/Auth/login"
+					},
+					"response": []
+				},
+				{
+					"name": "Login User - Guarda userToken",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status 200 OK\", () => pm.response.to.have.status(200));",
+									"pm.test(\"Retorna token JWT con rol User\", () => {",
+									"    const body = pm.response.json();",
+									"    pm.expect(body.data.token).to.be.a(\"string\").and.not.empty;",
+									"    pm.expect(body.data.rol).to.equal(\"User\");",
+									"    pm.collectionVariables.set(\"userToken\", body.data.token);",
+									"});"
+								],
+								"type": "text/javascript",
+								"packages": {}
+							}
+						}
+					],
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"usuario@demo.com\",\n  \"password\": \"User.123\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": "{{baseUrl}}/api/v1/Auth/login"
+					},
+					"response": []
+				},
+				{
+					"name": "Login - Credenciales Inválidas (401)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status 401 Unauthorized\", () => pm.response.to.have.status(401));",
+									"pm.test(\"Mensaje de error presente\", () => {",
+									"    const body = pm.response.json();",
+									"    pm.expect(body.message).to.be.a(\"string\").and.not.empty;",
+									"});"
+								],
+								"type": "text/javascript",
+								"packages": {}
+							}
+						}
+					],
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"noexiste@demo.com\",\n  \"password\": \"ClaveIncorrecta123\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": "{{baseUrl}}/api/v1/Auth/login"
+					},
+					"response": []
+				},
+				{
+					"name": "Login - Validación Email inválido (400)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status 400 Bad Request\", () => pm.response.to.have.status(400));"
+								]
+							}
+						}
+					],
+					"request": {
+						"auth": {
+							"type": "noauth"
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"no-es-un-email\",\n  \"password\": \"123\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": "{{baseUrl}}/api/v1/Auth/login"
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Propiedades",
+			"item": [
+				{
+					"name": "CRUD - Admin",
+					"item": [
+						{
+							"name": "POST Crear Propiedad - Guarda propiedadId",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"exec": [
+											"pm.test(\"Status 201 Created\", () => pm.response.to.have.status(201));",
+											"pm.test(\"Retorna ID numérico de la nueva propiedad\", () => {",
+											"    const body = pm.response.json();",
+											"    pm.expect(body.data).to.have.property(\"id\").that.is.a(\"number\").above(0);",
+											"    pm.collectionVariables.set(\"propiedadId\", body.data.id.toString());",
+											"});"
+										],
+										"type": "text/javascript",
+										"packages": {}
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n  \"titulo\": \"Casa Test Postman\",\n  \"codigoTipo\": 1,\n  \"precioBase\": 200000,\n  \"area\": 150,\n  \"codigoAgente\": 1\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								},
+								"url": "{{baseUrl}}/api/v1/Propiedades"
+							},
+							"response": []
+						},
+						{
+							"name": "GET Listar Propiedades",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 200 OK\", () => pm.response.to.have.status(200));",
+											"pm.test(\"Retorna arreglo de propiedades\", () => {",
+											"    const body = pm.response.json();",
+											"    pm.expect(body.data).to.be.an(\"array\");",
+											"    pm.expect(body.data.length).to.be.at.least(1);",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": "{{baseUrl}}/api/v1/Propiedades"
+							},
+							"response": []
+						},
+						{
+							"name": "GET Obtener Propiedad por ID",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 200 OK\", () => pm.response.to.have.status(200));",
+											"pm.test(\"Retorna objeto propiedad con campos esperados\", () => {",
+											"    const body = pm.response.json();",
+											"    pm.expect(body.data).to.have.property(\"titulo\");",
+											"    pm.expect(body.data).to.have.property(\"precioBase\");",
+											"    pm.expect(body.data).to.have.property(\"area\");",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": "{{baseUrl}}/api/v1/Propiedades/{{propiedadId}}"
+							},
+							"response": []
+						},
+						{
+							"name": "PUT Actualizar Propiedad",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"exec": [
+											"pm.test(\"Status 200 OK\", () => pm.response.to.have.status(200));",
+											"pm.test(\"Mensaje de éxito presente\", () => {",
+											"    const body = pm.response.json();",
+											"    pm.expect(body.message).to.be.a(\"string\").and.not.empty;",
+											"});"
+										],
+										"type": "text/javascript",
+										"packages": {}
+									}
+								}
+							],
+							"request": {
+								"method": "PUT",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n  \"titulo\": \"Casa Test Postman Actualizada\",\n  \"codigoTipo\": 1,\n  \"precioBase\": 250000,\n  \"area\": 180,\n  \"codigoAgente\": 1\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								},
+								"url": "{{baseUrl}}/api/v1/Propiedades/{{propiedadId}}"
+							},
+							"response": []
+						},
+						{
+							"name": "DELETE Eliminar Propiedad",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 204 No Content\", () => pm.response.to.have.status(204));"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "DELETE",
+								"header": [],
+								"url": "{{baseUrl}}/api/v1/Propiedades/{{propiedadId}}"
+							},
+							"response": []
+						}
+					]
+				},
+				{
+					"name": "Validaciones de Negocio",
+					"item": [
+						{
+							"name": "POST Precio mayor a $500,000 (400)",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"exec": [
+											"pm.test(\"Status 400 Bad Request\", () => pm.response.to.have.status(400));",
+											"pm.test(\"Error menciona precio o 500000\", () => {",
+											"    const raw = JSON.stringify(pm.response.json()).toLowerCase();",
+											"    pm.expect(raw).to.satisfy(s => s.includes(\"precio\") || s.includes(\"500\"));",
+											"});"
+										],
+										"type": "text/javascript",
+										"packages": {}
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n  \"titulo\": \"Casa Lujosa\",\n  \"codigoTipo\": 1,\n  \"precioBase\": 600000,\n  \"area\": 150,\n  \"codigoAgente\": 1\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								},
+								"url": "{{baseUrl}}/api/v1/Propiedades"
+							},
+							"response": []
+						},
+						{
+							"name": "POST Área fuera de rango - menor a 20m2 (400)",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"exec": [
+											"pm.test(\"Status 400 Bad Request\", () => pm.response.to.have.status(400));",
+											"pm.test(\"Error menciona área o rango\", () => {",
+											"    const raw = JSON.stringify(pm.response.json()).toLowerCase();",
+											"    pm.expect(raw).to.satisfy(s => s.includes(\"area\") || s.includes(\"20\") || s.includes(\"rango\"));",
+											"});"
+										],
+										"type": "text/javascript",
+										"packages": {}
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n  \"titulo\": \"Casa Mini\",\n  \"codigoTipo\": 1,\n  \"precioBase\": 50000,\n  \"area\": 5,\n  \"codigoAgente\": 1\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								},
+								"url": "{{baseUrl}}/api/v1/Propiedades"
+							},
+							"response": []
+						},
+						{
+							"name": "POST Área mayor a 10,000m2 (400)",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"exec": [
+											"pm.test(\"Status 400 Bad Request\", () => pm.response.to.have.status(400));"
+										],
+										"type": "text/javascript",
+										"packages": {}
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n  \"titulo\": \"Finca Enorme\",\n  \"codigoTipo\": 4,\n  \"precioBase\": 499000,\n  \"area\": 15000,\n  \"codigoAgente\": 1\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								},
+								"url": "{{baseUrl}}/api/v1/Propiedades"
+							},
+							"response": []
+						},
+						{
+							"name": "POST Campos obligatorios vacíos (400)",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"exec": [
+											"pm.test(\"Status 400 Bad Request\", () => pm.response.to.have.status(400));",
+											"pm.test(\"Errores de validación presentes\", () => {",
+											"    const body = pm.response.json();",
+											"    pm.expect(body.errors).to.be.an(\"array\").and.have.length.above(0);",
+											"});"
+										],
+										"type": "text/javascript",
+										"packages": {}
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n  \"titulo\": \"\",\n  \"codigoTipo\": 0,\n  \"precioBase\": 0,\n  \"area\": 0,\n  \"codigoAgente\": 0\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								},
+								"url": "{{baseUrl}}/api/v1/Propiedades"
+							},
+							"response": []
+						},
+						{
+							"name": "GET Propiedad No Encontrada (404)",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 404 Not Found\", () => pm.response.to.have.status(404));"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": "{{baseUrl}}/api/v1/Propiedades/99999"
+							},
+							"response": []
+						},
+						{
+							"name": "PUT Propiedad No Encontrada (404)",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"exec": [
+											"pm.test(\"Status 404 Not Found\", () => pm.response.to.have.status(404));"
+										],
+										"type": "text/javascript",
+										"packages": {}
+									}
+								}
+							],
+							"request": {
+								"method": "PUT",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n  \"titulo\": \"No Existe\",\n  \"codigoTipo\": 1,\n  \"precioBase\": 100000,\n  \"area\": 100,\n  \"codigoAgente\": 1\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								},
+								"url": "{{baseUrl}}/api/v1/Propiedades/99999"
+							},
+							"response": []
+						}
+					]
+				},
+				{
+					"name": "Autorización - User = 403",
+					"item": [
+						{
+							"name": "User: POST Crear Propiedad (403)",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"exec": [
+											"pm.test(\"Status 403 Forbidden - User no puede crear propiedades\", () => pm.response.to.have.status(403));"
+										],
+										"type": "text/javascript",
+										"packages": {}
+									}
+								}
+							],
+							"request": {
+								"auth": {
+									"type": "bearer",
+									"bearer": {
+										"token": "{{userToken}}"
+									}
+								},
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n  \"titulo\": \"Casa User Bloqueada\",\n  \"codigoTipo\": 1,\n  \"precioBase\": 100000,\n  \"area\": 100,\n  \"codigoAgente\": 1\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								},
+								"url": "{{baseUrl}}/api/v1/Propiedades"
+							},
+							"response": []
+						},
+						{
+							"name": "User: PUT Actualizar Propiedad (403)",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"exec": [
+											"pm.test(\"Status 403 Forbidden - User no puede actualizar propiedades\", () => pm.response.to.have.status(403));"
+										],
+										"type": "text/javascript",
+										"packages": {}
+									}
+								}
+							],
+							"request": {
+								"auth": {
+									"type": "bearer",
+									"bearer": {
+										"token": "{{userToken}}"
+									}
+								},
+								"method": "PUT",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n  \"titulo\": \"User Update Blocked\",\n  \"codigoTipo\": 1,\n  \"precioBase\": 100000,\n  \"area\": 100,\n  \"codigoAgente\": 1\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								},
+								"url": "{{baseUrl}}/api/v1/Propiedades/1"
+							},
+							"response": []
+						},
+						{
+							"name": "User: DELETE Eliminar Propiedad (403)",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 403 Forbidden - User no puede eliminar propiedades\", () => pm.response.to.have.status(403));"
+										]
+									}
+								}
+							],
+							"request": {
+								"auth": {
+									"type": "bearer",
+									"bearer": {
+										"token": "{{userToken}}"
+									}
+								},
+								"method": "DELETE",
+								"header": [],
+								"url": "{{baseUrl}}/api/v1/Propiedades/1"
+							},
+							"response": []
+						}
+					]
+				}
+			]
+		},
+		{
+			"name": "Agentes",
+			"item": [
+				{
+					"name": "CRUD - Admin",
+					"item": [
+						{
+							"name": "POST Crear Agente - Guarda agenteId",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 201 Created\", () => pm.response.to.have.status(201));",
+											"pm.test(\"Retorna ID numérico del nuevo agente\", () => {",
+											"    const body = pm.response.json();",
+											"    pm.expect(body.data).to.have.property(\"id\").that.is.a(\"number\").above(0);",
+											"    pm.collectionVariables.set(\"agenteId\", body.data.id.toString());",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n  \"nombre\": \"Agente Test Postman\",\n  \"email\": \"agente.test.postman@urbanbase.com\"\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								},
+								"url": "{{baseUrl}}/api/v1/Agentes"
+							},
+							"response": []
+						},
+						{
+							"name": "GET Listar Agentes",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 200 OK\", () => pm.response.to.have.status(200));",
+											"pm.test(\"Retorna arreglo de agentes\", () => {",
+											"    const body = pm.response.json();",
+											"    pm.expect(body.data).to.be.an(\"array\");",
+											"    pm.expect(body.data.length).to.be.at.least(1);",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": "{{baseUrl}}/api/v1/Agentes"
+							},
+							"response": []
+						},
+						{
+							"name": "GET Obtener Agente por ID",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 200 OK\", () => pm.response.to.have.status(200));",
+											"pm.test(\"Retorna objeto agente con campos esperados\", () => {",
+											"    const body = pm.response.json();",
+											"    pm.expect(body.data).to.have.property(\"nombre\");",
+											"    pm.expect(body.data).to.have.property(\"email\");",
+											"    pm.expect(body.data).to.have.property(\"activo\");",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": "{{baseUrl}}/api/v1/Agentes/{{agenteId}}"
+							},
+							"response": []
+						},
+						{
+							"name": "PUT Actualizar Agente",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 200 OK\", () => pm.response.to.have.status(200));",
+											"pm.test(\"Mensaje de éxito presente\", () => {",
+											"    const body = pm.response.json();",
+											"    pm.expect(body.message).to.be.a(\"string\").and.not.empty;",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "PUT",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n  \"nombre\": \"Agente Test Actualizado\",\n  \"email\": \"agente.actualizado@urbanbase.com\"\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								},
+								"url": "{{baseUrl}}/api/v1/Agentes/{{agenteId}}"
+							},
+							"response": []
+						},
+						{
+							"name": "DELETE Desactivar Agente (soft-delete)",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 204 No Content\", () => pm.response.to.have.status(204));"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "DELETE",
+								"header": [],
+								"url": "{{baseUrl}}/api/v1/Agentes/{{agenteId}}"
+							},
+							"response": []
+						}
+					]
+				},
+				{
+					"name": "Validaciones de Negocio",
+					"item": [
+						{
+							"name": "POST Email inválido (400)",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 400 Bad Request\", () => pm.response.to.have.status(400));",
+											"pm.test(\"Error menciona email\", () => {",
+											"    const raw = JSON.stringify(pm.response.json()).toLowerCase();",
+											"    pm.expect(raw).to.include(\"email\");",
+											"});"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n  \"nombre\": \"Agente Malo\",\n  \"email\": \"esto-no-es-un-email\"\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								},
+								"url": "{{baseUrl}}/api/v1/Agentes"
+							},
+							"response": []
+						},
+						{
+							"name": "POST Nombre vacío (400)",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 400 Bad Request\", () => pm.response.to.have.status(400));"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n  \"nombre\": \"\",\n  \"email\": \"valido@mail.com\"\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								},
+								"url": "{{baseUrl}}/api/v1/Agentes"
+							},
+							"response": []
+						},
+						{
+							"name": "GET Agente No Encontrado (404)",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 404 Not Found\", () => pm.response.to.have.status(404));"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": "{{baseUrl}}/api/v1/Agentes/99999"
+							},
+							"response": []
+						},
+						{
+							"name": "PUT Agente No Encontrado (404)",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 404 Not Found\", () => pm.response.to.have.status(404));"
+										]
+									}
+								}
+							],
+							"request": {
+								"method": "PUT",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n  \"nombre\": \"No Existe\",\n  \"email\": \"noexiste@mail.com\"\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								},
+								"url": "{{baseUrl}}/api/v1/Agentes/99999"
+							},
+							"response": []
+						}
+					]
+				},
+				{
+					"name": "Autorización - User = 403",
+					"item": [
+						{
+							"name": "User: POST Crear Agente (403)",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 403 Forbidden - User no puede crear agentes\", () => pm.response.to.have.status(403));"
+										]
+									}
+								}
+							],
+							"request": {
+								"auth": {
+									"type": "bearer",
+									"bearer": {
+										"token": "{{userToken}}"
+									}
+								},
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n  \"nombre\": \"Agente User Blocked\",\n  \"email\": \"blocked@mail.com\"\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								},
+								"url": "{{baseUrl}}/api/v1/Agentes"
+							},
+							"response": []
+						},
+						{
+							"name": "User: PUT Actualizar Agente (403)",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 403 Forbidden - User no puede actualizar agentes\", () => pm.response.to.have.status(403));"
+										]
+									}
+								}
+							],
+							"request": {
+								"auth": {
+									"type": "bearer",
+									"bearer": {
+										"token": "{{userToken}}"
+									}
+								},
+								"method": "PUT",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n  \"nombre\": \"Update Blocked\",\n  \"email\": \"update.blocked@mail.com\"\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								},
+								"url": "{{baseUrl}}/api/v1/Agentes/1"
+							},
+							"response": []
+						},
+						{
+							"name": "User: DELETE Desactivar Agente (403)",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"pm.test(\"Status 403 Forbidden - User no puede desactivar agentes\", () => pm.response.to.have.status(403));"
+										]
+									}
+								}
+							],
+							"request": {
+								"auth": {
+									"type": "bearer",
+									"bearer": {
+										"token": "{{userToken}}"
+									}
+								},
+								"method": "DELETE",
+								"header": [],
+								"url": "{{baseUrl}}/api/v1/Agentes/1"
+							},
+							"response": []
+						}
+					]
+				}
+			]
+		},
+		{
+			"name": "Reportes",
+			"item": [
+				{
+					"name": "Propiedades por Tipo - Sin filtro (todos)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status 200 OK\", () => pm.response.to.have.status(200));",
+									"pm.test(\"Respuesta paginada con metadata\", () => {",
+									"    const body = pm.response.json();",
+									"    pm.expect(body.data).to.have.property(\"items\").that.is.an(\"array\");",
+									"    pm.expect(body.data).to.have.property(\"totalCount\");",
+									"    pm.expect(body.data).to.have.property(\"totalPages\");",
+									"    pm.expect(body.data).to.have.property(\"hasNextPage\");",
+									"    pm.expect(body.data).to.have.property(\"hasPreviousPage\");",
+									"});"
+								],
+								"type": "text/javascript",
+								"packages": {}
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/v1/Reportes/propiedades-por-tipo?page=1&pageSize=5&sortBy=pro_preciobase&sortDir=asc",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"Reportes",
+								"propiedades-por-tipo"
+							],
+							"query": [
+								{
+									"key": "page",
+									"value": "1"
+								},
+								{
+									"key": "pageSize",
+									"value": "5"
+								},
+								{
+									"key": "sortBy",
+									"value": "pro_preciobase"
+								},
+								{
+									"key": "sortDir",
+									"value": "asc"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Propiedades por Tipo - Filtro 'Casa' paginado",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status 200 OK\", () => pm.response.to.have.status(200));",
+									"pm.test(\"Paginación correcta página 1\", () => {",
+									"    const body = pm.response.json();",
+									"    pm.expect(body.data.page).to.equal(1);",
+									"    pm.expect(body.data.pageSize).to.equal(3);",
+									"    if (body.data.items.length > 0) {",
+									"        pm.expect(body.data.items[0].tipoNombre.toLowerCase()).to.include(\"casa\");",
+									"    }",
+									"});"
+								],
+								"type": "text/javascript",
+								"packages": {}
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/v1/Reportes/propiedades-por-tipo?tipoPropiedadFiltro=Casa&page=1&pageSize=3&sortBy=pro_titulo&sortDir=asc",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"Reportes",
+								"propiedades-por-tipo"
+							],
+							"query": [
+								{
+									"key": "tipoPropiedadFiltro",
+									"value": "Casa"
+								},
+								{
+									"key": "page",
+									"value": "1"
+								},
+								{
+									"key": "pageSize",
+									"value": "3"
+								},
+								{
+									"key": "sortBy",
+									"value": "pro_titulo"
+								},
+								{
+									"key": "sortDir",
+									"value": "asc"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Propiedades por Tipo - SortBy inválido (400)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status 400 Bad Request\", () => pm.response.to.have.status(400));",
+									"pm.test(\"Error menciona sortBy\", () => {",
+									"    const raw = JSON.stringify(pm.response.json()).toLowerCase();",
+									"    pm.expect(raw).to.satisfy(s => s.includes(\"sortby\") || s.includes(\"sort\") || s.includes(\"orden\"));",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/v1/Reportes/propiedades-por-tipo?page=1&pageSize=5&sortBy=COLUMNA_INVALIDA&sortDir=asc",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"Reportes",
+								"propiedades-por-tipo"
+							],
+							"query": [
+								{
+									"key": "page",
+									"value": "1"
+								},
+								{
+									"key": "pageSize",
+									"value": "5"
+								},
+								{
+									"key": "sortBy",
+									"value": "COLUMNA_INVALIDA"
+								},
+								{
+									"key": "sortDir",
+									"value": "asc"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Propiedades Mayor Precio - Orden descendente",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status 200 OK\", () => pm.response.to.have.status(200));",
+									"pm.test(\"Respuesta paginada con items\", () => {",
+									"    const body = pm.response.json();",
+									"    pm.expect(body.data.items).to.be.an(\"array\");",
+									"    pm.expect(body.data.totalCount).to.be.a(\"number\");",
+									"});",
+									"pm.test(\"Precios en orden descendente\", () => {",
+									"    const items = pm.response.json().data.items;",
+									"    if (items.length >= 2) {",
+									"        pm.expect(items[0].precioBase).to.be.at.least(items[1].precioBase);",
+									"    }",
+									"});"
+								],
+								"type": "text/javascript",
+								"packages": {}
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/v1/Reportes/propiedades-mayor-precio?page=1&pageSize=5&sortDir=desc",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"Reportes",
+								"propiedades-mayor-precio"
+							],
+							"query": [
+								{
+									"key": "page",
+									"value": "1"
+								},
+								{
+									"key": "pageSize",
+									"value": "5"
+								},
+								{
+									"key": "sortDir",
+									"value": "desc"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Propiedades Mayor Precio - Página 2 (hasNextPage)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status 200 OK\", () => pm.response.to.have.status(200));",
+									"pm.test(\"Página 2 correctamente retornada\", () => {",
+									"    const body = pm.response.json();",
+									"    pm.expect(body.data.page).to.equal(2);",
+									"    pm.expect(body.data.hasPreviousPage).to.be.true;",
+									"});"
+								],
+								"type": "text/javascript",
+								"packages": {}
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/v1/Reportes/propiedades-mayor-precio?page=2&pageSize=3&sortDir=desc",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"Reportes",
+								"propiedades-mayor-precio"
+							],
+							"query": [
+								{
+									"key": "page",
+									"value": "2"
+								},
+								{
+									"key": "pageSize",
+									"value": "3"
+								},
+								{
+									"key": "sortDir",
+									"value": "desc"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Propiedades Mayor Precio - SortDir inválido (400)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Status 400 Bad Request\", () => pm.response.to.have.status(400));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/v1/Reportes/propiedades-mayor-precio?page=1&pageSize=5&sortDir=INVALIDO",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"Reportes",
+								"propiedades-mayor-precio"
+							],
+							"query": [
+								{
+									"key": "page",
+									"value": "1"
+								},
+								{
+									"key": "pageSize",
+									"value": "5"
+								},
+								{
+									"key": "sortDir",
+									"value": "INVALIDO"
+								}
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		}
+	],
+	"auth": {
+		"type": "bearer",
+		"bearer": {
+			"token": "{{adminToken}}"
+		}
+	},
+	"variable": [
+		{
+			"key": "baseUrl",
+			"value": "https://localhost:7000",
+			"type": "string"
+		},
+		{
+			"key": "adminToken",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "userToken",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "propiedadId",
+			"value": "1",
+			"type": "string"
+		},
+		{
+			"key": "agenteId",
+			"value": "1",
+			"type": "string"
+		}
+	]
+}

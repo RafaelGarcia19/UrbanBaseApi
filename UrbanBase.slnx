@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="UrbanBase/UrbanBase.csproj" />
+  <Project Path="UrbanBase.Tests/UrbanBase.Tests.csproj" />
+</Solution>
